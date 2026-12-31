@@ -101,6 +101,7 @@ export default function MetricWidgetEditor({
       ) : DisplaySection ? (
         <DisplaySection
           widget={widget}
+          setNumericField={setNumericField}
           updateWidgetData={updateWidgetData}
           updateWidgetDraft={updateWidgetDraft}
           commitWidgetDraft={commitWidgetDraft}

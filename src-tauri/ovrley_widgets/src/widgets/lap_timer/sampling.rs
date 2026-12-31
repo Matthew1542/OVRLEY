@@ -138,6 +138,7 @@ impl LapTiming {
             .unwrap_or(-1);
         LapSample::from_aligned(
             &self.lap_start_elapsed_seconds,
+            &self.lap_durations_seconds,
             number,
             lap_time_at(&self.lap_start_elapsed_seconds, number, second),
             second,
@@ -168,7 +169,8 @@ mod tests {
         assert!((times[3].unwrap() - 2.0).abs() < 1e-9);
         assert_eq!(times[4], Some(0.0));
         assert!((times[5].unwrap() - 0.1).abs() < 1e-9);
-        let inactive = LapSample::from_aligned(&[0.8, 2.9, 5.0], -1, None, 6.0, None);
+        let inactive =
+            LapSample::from_aligned(&[0.8, 2.9, 5.0], &[2.1, 2.1, 3.0], -1, None, 6.0, None);
         assert_eq!(inactive.lap_number, -1);
         assert_eq!(inactive.lap_time_seconds, None);
         assert_eq!(inactive.completed_lap_count, 2);

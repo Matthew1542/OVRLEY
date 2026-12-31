@@ -3,6 +3,7 @@ import { normalizeUpdateRateForFps } from '@/lib/update-rate'
 import { validateRenderSettings } from '@/store/slices/createRenderSettingsSlice'
 import { isQsvFullCodec } from './codecUtils'
 import { createBatchRenderTemplate, createRenderEffectiveConfig } from './renderConfig'
+import { individualConfig } from './individualWidgets'
 
 /** @param {object} state Application state. @returns {boolean} Whether native rendering or submission owns the renderer. */
 export function isRendererBusy(state) {
@@ -140,12 +141,20 @@ export function createRenderRequest({ editorSnapshot, settings, language, batchR
       : {
           config: createCurrentRenderConfig(editorSnapshot, settings, language),
           parsedActivity: editorSnapshot.parsedActivity,
-          outputPath,
+          outputPath: settings.individual ? settings.widgetFolder : outputPath,
           overwrite,
         }
   if (target === 'current') {
+    if (settings.individual) {
+      payload.config = individualConfig(
+        payload.config,
+        settings,
+        editorSnapshot.importedVideoPath === null ? 0 : editorSnapshot.videoSyncOffsetSeconds,
+      )
+      payload.overwrite = false
+    }
     if (payload.parsedActivity === null) throw new Error('No parsed activity available')
-    if (!outputPath) throw new Error('Render output target is required')
+    if (!payload.outputPath) throw new Error('Render output target is required')
     if (payload.config.scene.start >= payload.config.scene.end) throw new Error('Start time must be before end time')
   }
   return { target, payload, settings: acceptedSettings }

@@ -279,9 +279,11 @@ impl LapTimerLayout {
                 } else {
                     0.0
                 };
-                let enabled_rows = (0..rows.len())
-                    .rev()
-                    .filter(|lap_index| !history.is_disabled(*lap_index));
+                let enabled_rows = history.recent_rows(
+                    rows.len(),
+                    current_row.is_some(),
+                    self.config.lap_log_rows,
+                );
                 for (display_index, lap_index) in enabled_rows.enumerate() {
                     let y = offset + display_index as f32 * self.row_stride;
                     runs.extend(rows[lap_index].iter().cloned().map(|run| run.offset_y(y)));

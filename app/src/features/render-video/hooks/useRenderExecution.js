@@ -34,13 +34,14 @@ const transports = {
     acceptedId: (accepted) => accepted.render_id,
     apply: applyRenderProgress,
     applyEvent: applyRenderProgress,
-    finish: (state) => {
+    finish: (state, widgetFolder) => {
       const { status, message } = state.renderProgress
       const outputPath = state.activeRenderOutputPath
       state.clearRenderSession()
       if (status === 'error') state.setErrorMessage(message)
       if (status === 'complete') {
-        void backend.openVideo(outputPath).catch((error) => useStore.getState().setErrorMessage(error.message))
+        const opening = widgetFolder ? backend.openOutputDirectory(widgetFolder) : backend.openVideo(outputPath)
+        void opening.catch((error) => useStore.getState().setErrorMessage(error.message))
       }
     },
     cancel: () => backend.cancelRender(),
@@ -86,6 +87,7 @@ const observers = new Map()
 function createObserver(target, activeId = null) {
   const transport = transports[target]
   let id = activeId
+  let widgetFolder = null
   let closed = false
   let attachment = null
   let unlisten = null
@@ -115,8 +117,9 @@ function createObserver(target, activeId = null) {
       })()
       return attachment
     },
-    accept: (accepted) => {
+    accept: (accepted, folder) => {
       id = transport.acceptedId(accepted)
+      widgetFolder = folder
       transport.accept(accepted)
       const events = buffered.get(id)
       buffered.clear()
@@ -146,7 +149,7 @@ function createObserver(target, activeId = null) {
     if (transport.finished(transport.snapshot(state))) {
       observer.dispose()
       if (state.renderCancellationTarget === target) state.setRenderCancellationTarget(null)
-      transport.finish(state)
+      transport.finish(state, widgetFolder)
     }
   }
 
@@ -233,7 +236,7 @@ export default function useRenderExecution({ reviewTarget = null } = {}) {
     try {
       if (!observer.ready()) await observer.attach()
       const result = await transports[request.target].submit(request.payload)
-      observer.accept(result)
+      observer.accept(result, settings.individual ? settings.widgetFolder : null)
       accepted = true
       runWithoutEditorHistory(useStore, () => useStore.getState().setRenderSettings(request.settings))
       onAccepted()

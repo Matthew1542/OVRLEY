@@ -173,6 +173,7 @@
           "negative_delta_color": "#61ffab",
           "positive_delta_color": "#ff6e83",
           "renumber_laps": true,
+          "lap_log_rows": 0,
           "label_font": "Arial.ttf",
           "label_color": "#ffffff"
         },
@@ -500,6 +501,7 @@
           "invert_horizontal": false,
           "invert_vertical": false,
           "clip_percentile": 99,
+          "show_label": true,
           "label_font": null,
           "label_font_size": 50,
           "label_color": "#ffffff",

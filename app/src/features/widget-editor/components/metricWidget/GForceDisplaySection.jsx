@@ -5,7 +5,7 @@ import { SectionHeading } from '@/components/ui/section-heading'
 import { buildUniformResizeUpdate } from '../../utils/widgetSize'
 import { useAvailableFonts } from '@/hooks/useFonts'
 import useDisplayVariantUpdater from '../../hooks/useDisplayVariantUpdater'
-import { ColorField, SliderField } from '../widgetFormControls'
+import { ColorField, SliderField, ToggleField } from '../widgetFormControls'
 import { useTranslation } from 'react-i18next'
 
 /** Standard controls for G-force geometry, paint, marker, and label styling. */
@@ -128,68 +128,82 @@ export default function GForceDisplaySection({ widget, updateWidgetData, updateW
       </div>
 
       <div className="space-y-4">
-        <SectionHeading icon={Type} title={t('widget-editor.label', 'Label')} />
-        <div className="grid grid-cols-2 gap-4">
-          <FontSelectField
-            label={t('widget-editor.labelFont', 'Label Font')}
-            value={data.label_font}
-            onValueChange={(label_font) => updateGForce({ label_font })}
-            recommendedFonts={availableFonts.recommendedFonts}
-            systemFonts={availableFonts.systemFonts}
-            triggerClassName="h-9 border-border/70 bg-surface text-xs"
-            labelClassName="text-[0.667rem] text-muted-foreground uppercase font-bold"
-          />
-          <SliderField
-            editable
-            integerDisplay
-            label={t('widget-editor.fontSize', 'Font Size')}
-            value={data.label_font_size}
-            min={6}
-            max={100}
-            valueDisplay={`${data.label_font_size}`}
-            suffix="px"
-            onSliderChange={(label_font_size) => updateGForceDraft({ label_font_size })}
-            onSliderCommit={() => commitWidgetDraft(widget.id)}
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <ColorField
-            label={t('widget-editor.labelColor', 'Label Color')}
-            value={data.label_color}
-            onChange={(label_color) => updateGForce({ label_color })}
-          />
-          <ColorField
-            label={t('widget-editor.unitColor', 'Unit Color')}
-            value={data.label_unit_color}
-            onChange={(label_unit_color) => updateGForce({ label_unit_color })}
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <SliderField
-            editable
-            label={t('widget-editor.horizontalOffset', 'Horizontal Offset')}
-            value={data.label_offset_x}
-            min={-100}
-            max={100}
-            integerDisplay
-            valueDisplay={`${data.label_offset_x}`}
-            suffix="px"
-            onSliderChange={(label_offset_x) => updateGForceDraft({ label_offset_x })}
-            onSliderCommit={() => commitWidgetDraft(widget.id)}
-          />
-          <SliderField
-            editable
-            label={t('widget-editor.verticalOffset', 'Vertical Offset')}
-            value={data.label_offset_y}
-            min={-100}
-            max={100}
-            integerDisplay
-            valueDisplay={`${data.label_offset_y}`}
-            suffix="px"
-            onSliderChange={(label_offset_y) => updateGForceDraft({ label_offset_y })}
-            onSliderCommit={() => commitWidgetDraft(widget.id)}
-          />
-        </div>
+        <SectionHeading
+          icon={Type}
+          title={t('widget-editor.label', 'Label')}
+          trailing={
+            <ToggleField
+              label={t('widget-editor.label', 'Label')}
+              checked={data.show_label}
+              onCheckedChange={(show_label) => updateGForce({ show_label })}
+            />
+          }
+        />
+        {data.show_label ? (
+          <>
+            <div className="grid grid-cols-2 gap-4">
+              <FontSelectField
+                label={t('widget-editor.labelFont', 'Label Font')}
+                value={data.label_font}
+                onValueChange={(label_font) => updateGForce({ label_font })}
+                recommendedFonts={availableFonts.recommendedFonts}
+                systemFonts={availableFonts.systemFonts}
+                triggerClassName="h-9 border-border/70 bg-surface text-xs"
+                labelClassName="text-[0.667rem] text-muted-foreground uppercase font-bold"
+              />
+              <SliderField
+                editable
+                integerDisplay
+                label={t('widget-editor.fontSize', 'Font Size')}
+                value={data.label_font_size}
+                min={6}
+                max={100}
+                valueDisplay={`${data.label_font_size}`}
+                suffix="px"
+                onSliderChange={(label_font_size) => updateGForceDraft({ label_font_size })}
+                onSliderCommit={() => commitWidgetDraft(widget.id)}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <ColorField
+                label={t('widget-editor.labelColor', 'Label Color')}
+                value={data.label_color}
+                onChange={(label_color) => updateGForce({ label_color })}
+              />
+              <ColorField
+                label={t('widget-editor.unitColor', 'Unit Color')}
+                value={data.label_unit_color}
+                onChange={(label_unit_color) => updateGForce({ label_unit_color })}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <SliderField
+                editable
+                label={t('widget-editor.horizontalOffset', 'Horizontal Offset')}
+                value={data.label_offset_x}
+                min={-100}
+                max={100}
+                integerDisplay
+                valueDisplay={`${data.label_offset_x}`}
+                suffix="px"
+                onSliderChange={(label_offset_x) => updateGForceDraft({ label_offset_x })}
+                onSliderCommit={() => commitWidgetDraft(widget.id)}
+              />
+              <SliderField
+                editable
+                label={t('widget-editor.verticalOffset', 'Vertical Offset')}
+                value={data.label_offset_y}
+                min={-100}
+                max={100}
+                integerDisplay
+                valueDisplay={`${data.label_offset_y}`}
+                suffix="px"
+                onSliderChange={(label_offset_y) => updateGForceDraft({ label_offset_y })}
+                onSliderCommit={() => commitWidgetDraft(widget.id)}
+              />
+            </div>
+          </>
+        ) : null}
       </div>
     </>
   )

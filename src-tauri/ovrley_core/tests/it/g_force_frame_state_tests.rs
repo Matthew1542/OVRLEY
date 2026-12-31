@@ -63,6 +63,7 @@ fn widget(config: &FixtureConfig) -> ValidatedGForceWidget {
         invert_horizontal: false,
         invert_vertical: false,
         clip_percentile: config.clip_percentile,
+        show_label: true,
         label_font: "Arial.ttf".to_string(),
         label_font_size: 14.0,
         label_color: "#ffffff".to_string(),

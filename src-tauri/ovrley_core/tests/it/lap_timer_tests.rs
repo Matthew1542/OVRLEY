@@ -74,7 +74,7 @@ fn delta_config_uses_its_canonical_mode_colors_and_data_requirement() {
             "positive_delta_color": "#00ff00",
             "negative_delta_color": "#ff0000",
             "decimals": 2,
-            "renumber_laps": true
+            "lap_log_rows": 0, "renumber_laps": true
         }],
         "plots": []
     }));
@@ -119,7 +119,7 @@ fn lap_timer_label_typography_is_a_strict_ingress_contract() {
             "positive_delta_color": "#00ff00",
             "negative_delta_color": "#ff0000",
             "decimals": 2,
-            "renumber_laps": true
+            "lap_log_rows": 0, "renumber_laps": true
         }],
         "plots": []
     });
@@ -299,7 +299,7 @@ fn lap_log_config_requests_all_canonical_lap_series() {
             "positive_delta_color": "#00ff00",
             "negative_delta_color": "#ff0000",
             "decimals": 2,
-            "renumber_laps": true
+            "lap_log_rows": 0, "renumber_laps": true
         }],
         "plots": []
     }));

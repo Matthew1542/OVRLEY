@@ -12,6 +12,24 @@ pub struct LapHistory<'a> {
 }
 
 impl LapHistory<'_> {
+    /// Newest enabled completions first. A live row takes one of the visible slots.
+    pub(super) fn recent_rows(
+        &self,
+        completed: usize,
+        live: bool,
+        limit: usize,
+    ) -> impl Iterator<Item = usize> + '_ {
+        let available = if limit == 0 {
+            completed
+        } else {
+            limit - usize::from(live)
+        };
+        (0..completed)
+            .rev()
+            .filter(|i| !self.is_disabled(*i))
+            .take(available)
+    }
+
     pub fn is_disabled(&self, lap: usize) -> bool {
         self.disabled.binary_search(&lap).is_ok()
     }
@@ -55,18 +73,29 @@ impl LapSample {
     /// Aligned lap number/time stay authoritative; exact boundaries determine completed history.
     pub fn from_aligned(
         starts: &[f64],
+        durations: &[f64],
         lap_number: i64,
         lap_time_seconds: Option<f64>,
         elapsed: f64,
         delta_seconds: Option<f64>,
     ) -> Self {
+        let started = starts.partition_point(|start| *start <= elapsed);
+        // A closed circuit ends at a finish gate without starting a timed in-lap.
+        let finished = lap_number < 0
+            && started > 0
+            && started == starts.len()
+            && durations
+                .get(started - 1)
+                .is_some_and(|duration| starts[started - 1] + duration <= elapsed + 1e-9);
         Self {
             lap_number,
             lap_time_seconds,
             delta_seconds,
-            completed_lap_count: starts
-                .partition_point(|start| *start <= elapsed)
-                .saturating_sub(1),
+            completed_lap_count: if finished {
+                started
+            } else {
+                started.saturating_sub(1)
+            },
         }
     }
 }
@@ -289,6 +318,36 @@ pub fn lap_timer_content(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn final_finish_without_another_start_retains_the_last_lap() {
+        let sample = |lap, elapsed| {
+            LapSample::from_aligned(&[2.0, 5.0], &[3.0, 4.25], lap, None, elapsed, None)
+        };
+        assert_eq!(sample(-1, 1.0).completed_lap_count, 0);
+        assert_eq!(sample(1, 9.2).completed_lap_count, 1);
+        assert_eq!(sample(-1, 9.25).completed_lap_count, 2);
+        assert_eq!(sample(-1, 12.0).completed_lap_count, 2);
+    }
+
+    #[test]
+    fn recent_laps_count_live_and_skip_disabled_rows() {
+        let history = LapHistory::default();
+        assert_eq!(
+            history.recent_rows(15, false, 5).collect::<Vec<_>>(),
+            [14, 13, 12, 11, 10]
+        );
+        assert_eq!(history.recent_rows(15, false, 0).count(), 15);
+        assert_eq!(history.recent_rows(14, true, 1).count(), 0);
+        let filtered = LapHistory {
+            disabled: &[12],
+            ..history
+        };
+        assert_eq!(
+            filtered.recent_rows(14, true, 5).collect::<Vec<_>>(),
+            [13, 11, 10, 9]
+        );
+    }
 
     #[test]
     fn precision_controls_rounding_padding_and_placeholders() {

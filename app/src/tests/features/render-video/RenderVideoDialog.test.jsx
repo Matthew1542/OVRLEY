@@ -48,6 +48,30 @@ describe('RenderVideoDialog', () => {
     })
   })
 
+  test('individual export starts with every instance checked and permits custom names', async () => {
+    const user = userEvent.setup()
+    useStore.setState({
+      config: {
+        ...useStore.getState().config,
+        values: [
+          { id: 'a', value: 'speed' },
+          { id: 'b', value: 'speed' },
+        ],
+      },
+    })
+    render(<RenderVideoDialogHarness initialSettings={{ ...useStore.getState().renderSettings, exportMode: 'transparent', codec: 'qtrle' }} />)
+    await user.click(screen.getByRole('tab', { name: 'Individual Widgets' }))
+    expect(screen.getByLabelText('Transparent padding per side (px)')).toHaveValue(32)
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(2)
+    await user.click(screen.getByText('Deselect all'))
+    expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(0)
+    await user.click(screen.getByText('Select all'))
+    const second = screen.getByDisplayValue('Speed_02')
+    await user.clear(second)
+    await user.type(second, 'Speed_01')
+    expect(screen.getByRole('alert')).toHaveTextContent('Duplicate widget filename')
+  })
+
   test('shows composite export title and lets imported-video users switch to transparent export', async () => {
     useStore.setState({
       importedVideoPath: 'C:\\video.mp4',

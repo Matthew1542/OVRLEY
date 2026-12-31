@@ -135,10 +135,23 @@ describe('template snapshot standard metric schema', () => {
     expect(normalized.values[0]).not.toHaveProperty('display_variants')
   })
 
+  test('keeps G-force labels visible in older templates and preserves hidden labels', () => {
+    const widget = createWidgetDefaults({ type: 'g_force', displayType: 'g_force' }, DEFAULT_GLOBAL_DEFAULTS)
+    const normalized = () => normalizeTemplateConfig({ scene: {}, rasters: [], values: [widget] }).values[0].display_variants.g_force
+    delete widget.display_variants.g_force.show_label
+    expect(normalized().show_label).toBe(true)
+    widget.display_variants.g_force.show_label = false
+    expect(normalized().show_label).toBe(false)
+  })
+
   test('defaults legacy lap times to hundredths and preserves selected precision', () => {
     const lap = createWidgetDefaults({ type: 'lap_timer', lapTimerMode: 'lap_log' }, undefined)
     delete lap.decimals
+    delete lap.lap_log_rows
     const normalize = (value) => normalizeTemplateConfig({ scene: {}, rasters: [], values: [value] }).values[0]
+    expect(normalize(lap).lap_log_rows).toBe(0)
+    expect(normalize({ ...lap, lap_log_rows: 5 }).lap_log_rows).toBe(5)
+    for (const lap_log_rows of [null, '5', -1, 1.5]) expect(() => normalize({ ...lap, lap_log_rows })).toThrow('Invalid lap_log_rows')
     expect(normalize(lap).decimals).toBe(2)
     for (const decimals of [0, 1, 2, 3]) expect(normalize({ ...lap, decimals }).decimals).toBe(decimals)
     for (const decimals of [null, '2', -1, 1.5, 4]) expect(() => normalize({ ...lap, decimals })).toThrow('Invalid lap timer decimals')

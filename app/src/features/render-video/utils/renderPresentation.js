@@ -199,7 +199,7 @@ export function getRenderSummaryItems(ctx, t) {
         : null
   const renderSummaryItems = [
     ctx.config?.scene?.width && ctx.config?.scene?.height ? `${ctx.config.scene.width}x${ctx.config.scene.height}` : null,
-    `${fps} fps`,
+    `${ctx.settings.ntsc ? Number(((fps * 1000) / 1001).toFixed(3)) : fps} fps`,
     t('render-video.update1val', { defaultValue: 'Update 1/{{val}}', val: ctx.settings.widgetUpdateRate }),
     outputFormatLabel || ctx.settings.codec || null,
     accelerationLabel || null,

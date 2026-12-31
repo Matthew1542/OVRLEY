@@ -37,8 +37,9 @@ export function widgetFonts(widget) {
   if (widget.data.display_type === 'heart_zones') {
     return widget.data.show_label ? [{ font: widget.data.font, font_weight: widget.data.label_font_weight }] : []
   }
+  if (widget.data.display_type === 'g_force') return widget.data.show_label ? [{ font: widget.data.label_font }] : []
   const valueFont = {
-    font: widget.type === 'g_force' || widget.data.display_type === 'heading_tape' ? widget.data.label_font : widget.data.font,
+    font: widget.data.display_type === 'heading_tape' ? widget.data.label_font : widget.data.font,
     ...(widget.type === 'label' ? { font_weight: widget.data.font_weight, italic: widget.data.italic } : {}),
   }
   return widget.type === 'lap_timer' || widget.type === 'splits_run' ? [valueFont, { font: widget.data.label_font }] : [valueFont]

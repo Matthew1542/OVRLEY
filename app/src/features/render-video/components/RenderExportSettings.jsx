@@ -11,6 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTranslation } from 'react-i18next'
 import { BatchFolderPicker } from './BatchRenderQueue'
 import ExportRangeSettings from './ExportRangeSettings'
+import IndividualWidgetSettings from './IndividualWidgetSettings'
 import { QUALITY_SLIDER_RANGE } from '../data/qualityDefaults'
 
 /**
@@ -46,7 +47,11 @@ export default function RenderExportSettings(ctx) {
         </div>
       </div>
 
-      <RenderTargetTabs renderTarget={ctx.settings.renderTarget} onRenderTargetChange={ctx.handleRenderTargetChange} disabled={ctx.settingsLocked} />
+      <RenderTargetTabs
+        renderTarget={ctx.settings.individual ? 'individual' : ctx.settings.renderTarget}
+        onRenderTargetChange={ctx.handleRenderTargetChange}
+        disabled={ctx.settingsLocked}
+      />
 
       <div className="grid gap-8 lg:grid-cols-1">
         <div className="space-y-2">
@@ -68,6 +73,13 @@ export default function RenderExportSettings(ctx) {
                 <SelectItem value="24">24 fps</SelectItem>
                 <SelectItem value="30">30 fps</SelectItem>
                 <SelectItem value="60">60 fps</SelectItem>
+                {ctx.settings.individual && (
+                  <>
+                    <SelectItem value="ntsc24">23.976 fps</SelectItem>
+                    <SelectItem value="ntsc30">29.97 fps</SelectItem>
+                    <SelectItem value="ntsc60">59.94 fps</SelectItem>
+                  </>
+                )}
                 <SelectItem value="custom">{t('render-video.custom', 'Custom')}</SelectItem>
               </SelectContent>
             </Select>
@@ -273,7 +285,9 @@ export default function RenderExportSettings(ctx) {
           />
         )}
 
-        {ctx.isBatchTarget ? (
+        {ctx.settings.individual ? (
+          <IndividualWidgetSettings {...ctx} />
+        ) : ctx.isBatchTarget ? (
           <div className="space-y-2 pt-4">
             <BatchFolderPicker
               label={t('render-video.outputFolder', 'Output folder')}
@@ -349,12 +363,15 @@ export function RenderTargetTabs({ renderTarget, onRenderTargetChange, disabled 
   const { t } = useTranslation()
   return (
     <Tabs value={renderTarget} onValueChange={onRenderTargetChange}>
-      <TabsList className="grid h-8 w-full grid-cols-2 bg-surface p-0.5">
+      <TabsList className="grid h-8 w-full grid-cols-3 bg-surface p-0.5">
         <TabsTrigger value="current" className="text-[0.741rem]" disabled={disabled}>
           {t('render-video.currentVideo', 'Current video')}
         </TabsTrigger>
         <TabsTrigger value="batch" className="text-[0.741rem]" disabled={disabled}>
           {t('render-video.batch', 'Batch')}
+        </TabsTrigger>
+        <TabsTrigger value="individual" className="text-[0.741rem]" disabled={disabled}>
+          {t('render-video.individualWidgets', 'Individual Widgets')}
         </TabsTrigger>
       </TabsList>
     </Tabs>

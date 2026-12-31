@@ -225,7 +225,7 @@ impl<'a> ExportWidgets<'a> {
         let fonts = NativeFonts(self.font_dirs);
         let mut widget = PreviewWidget::from_validated(widget, &scene.presentation, &self.host, &fonts)?;
         let bounds = widget.layout_bounds(Some(&self.activity), scene.start, &fonts)?;
-        Ok(pixel_rect(bounds, self.frame_rect()))
+        Ok(pixel_rect(bounds, Some(self.frame_rect())))
     }
 
     /// Builds one worker's widget instances in layer order.
@@ -285,6 +285,25 @@ impl<'a> ExportWidgets<'a> {
         placement: SlotPlacement,
         profiler: &mut RenderProfiler,
     ) -> CoreResult<AtlasPlan> {
+        self.plan_slots(frame_indices, placement, profiler, None)
+    }
+
+    pub(crate) fn individual_atlas(
+        &self,
+        frames: &[usize],
+        profiler: &mut RenderProfiler,
+        controller: &crate::encode::progress::RenderController,
+    ) -> CoreResult<AtlasPlan> {
+        self.plan_slots(frames, SlotPlacement::Copy, profiler, Some(controller))
+    }
+
+    fn plan_slots(
+        &self,
+        frame_indices: &[usize],
+        placement: SlotPlacement,
+        profiler: &mut RenderProfiler,
+        individual: Option<&crate::encode::progress::RenderController>,
+    ) -> CoreResult<AtlasPlan> {
         let started = Instant::now();
         let threads = thread::available_parallelism().map_or(1, NonZeroUsize::get);
         let chunk = frame_indices.len().div_ceil(threads).max(1);
@@ -296,7 +315,10 @@ impl<'a> ExportWidgets<'a> {
                         let mut worker = self.worker()?;
                         let mut union = vec![None; worker.widgets.len()];
                         for frame in frames {
-                            for (union, bounds) in union.iter_mut().zip(worker.frame_bounds(*frame)?) {
+                            if let Some(controller) = individual {
+                                controller.check_cancelled()?;
+                            }
+                            for (union, bounds) in union.iter_mut().zip(worker.bounds(*frame, individual.is_some())?) {
                                 *union = union_bounds(*union, bounds);
                             }
                         }
@@ -320,6 +342,11 @@ impl<'a> ExportWidgets<'a> {
             }
         }
         profiler.record_ms("atlas.plan.layout", started.elapsed().as_secs_f64() * 1000.0);
+        if individual.is_some() {
+            // An entirely blank range still needs one transparent stream per layer.
+            return Ok(AtlasPlan::isolated(union.into_iter()
+                .map(|rect| rect.unwrap_or_else(|| IRect::from_wh(2, 2))).collect()));
+        }
         let plan = profiler.measure("atlas.plan.pack", || AtlasPlan::from_layer_bounds(self.frame_size, &union, placement))?;
         profiler.record_ms("atlas.plan", started.elapsed().as_secs_f64() * 1000.0);
         Ok(plan)
@@ -424,9 +451,13 @@ impl WorkerWidgets<'_> {
     /// Frame-clipped whole-pixel rectangle each layer draws into at output frame
     /// `frame_index`, from layout alone; none for layers hidden or outside the frame.
     pub fn frame_bounds(&mut self, frame_index: usize) -> CoreResult<Vec<Option<IRect>>> {
+        self.bounds(frame_index, false)
+    }
+
+    fn bounds(&mut self, frame_index: usize, individual: bool) -> CoreResult<Vec<Option<IRect>>> {
         let export = self.export;
         let second = export.frame_second(frame_index);
-        let frame = export.frame_rect();
+        let frame = (!individual).then(|| export.frame_rect());
         let fonts = NativeFonts(export.font_dirs);
         self.widgets
             .iter_mut()
@@ -469,7 +500,11 @@ impl WorkerWidgets<'_> {
             slot.layers.iter().any(|layer| self.widgets[*layer].widget.draws_a_started_frame())
         });
         for slot in ready.into_iter().chain(waiting) {
-            let Some(visible) = IRect::intersect(&slot.scene, &export.frame_rect()) else {
+            let visible = if plan.is_individual() {
+                slot.scene
+            } else if let Some(rect) = IRect::intersect(&slot.scene, &export.frame_rect()) {
+                rect
+            } else {
                 continue;
             };
             let offset = (slot.atlas_origin.x - slot.scene.left, slot.atlas_origin.y - slot.scene.top);
@@ -510,15 +545,18 @@ fn union_bounds(a: Option<IRect>, b: Option<IRect>) -> Option<IRect> {
     }
 }
 
-/// Whole pixels a widget's layout bounds touch inside the frame.
-fn pixel_rect(bounds: TileBounds, frame: IRect) -> Option<IRect> {
+/// Individual widgets keep their complete footprint even across canvas edges.
+fn pixel_rect(bounds: TileBounds, frame: Option<IRect>) -> Option<IRect> {
     let rect = IRect::new(
         bounds.left.floor() as i32,
         bounds.top.floor() as i32,
         (bounds.left + bounds.width).ceil() as i32,
         (bounds.top + bounds.height).ceil() as i32,
     );
-    IRect::intersect(&rect, &frame)
+    match frame {
+        Some(frame) => IRect::intersect(&rect, &frame),
+        None => (!rect.is_empty()).then_some(rect),
+    }
 }
 
 /// A widget instance and its layer.
@@ -536,7 +574,7 @@ impl ExportWidget {
         activity: &ActivitySampler,
         second: f64,
         fonts: &dyn FontResolver,
-        frame: IRect,
+        frame: Option<IRect>,
     ) -> CoreResult<Option<IRect>> {
         let key = self.widget.frame_key(Some(activity), second, fonts)?;
         if let Some((_, rect)) = self.layout.as_ref().filter(|(last, _)| *last == key) {

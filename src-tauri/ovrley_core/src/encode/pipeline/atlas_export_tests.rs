@@ -23,6 +23,8 @@ use crate::render_jobs::inspection::verify_composite_source_resolution;
 use crate::render_jobs::planning::{plan_single_render, PlannedVideoRender, VideoRenderModePlan};
 
 const RENDER_SECONDS: f64 = 1.0;
+
+mod individual;
 /// Seconds of the export left after the activity ends.
 const UNCOVERED_SECONDS: f64 = 0.4;
 

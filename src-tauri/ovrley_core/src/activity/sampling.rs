@@ -158,6 +158,7 @@ impl DenseActivityReport {
     pub fn lap_sample(&self, index: usize) -> LapSample {
         LapSample::from_aligned(
             &self.series.lap_start_elapsed_seconds,
+            &self.series.lap_durations_seconds,
             self.series
                 .lap_number
                 .get(index)

@@ -67,14 +67,27 @@ pub struct AtlasSlot {
 /// so overlaying the slots in order composites every layer in layer order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AtlasPlan {
+    individual: bool,
     size: FrameSize,
     slots: Vec<AtlasSlot>,
 }
 
 impl AtlasPlan {
+    /// A slot per widget, even for coincident layers. Never merge or fall back to full frame.
+    pub(crate) fn isolated(bounds: Vec<IRect>) -> Self {
+        let mut plan = pack(bounds.into_iter().enumerate().map(|(i, rect)| (even_outward(&rect), vec![i])).collect());
+        plan.individual = true;
+        plan
+    }
+
+    pub(crate) fn is_individual(&self) -> bool {
+        self.individual
+    }
+
     /// One slot covering the frame and every layer: the atlas is the full frame.
     pub fn full_frame(frame: FrameSize, layer_count: usize) -> Self {
         Self {
+            individual: false,
             size: frame,
             slots: vec![AtlasSlot {
                 scene: frame_rect(frame),
@@ -247,6 +260,7 @@ fn pack(slots: Vec<(IRect, Vec<usize>)>) -> AtlasPlan {
     if slots.is_empty() {
         // Nothing is ever visible; the smallest yuva420p frame stays transparent.
         return AtlasPlan {
+            individual: false,
             size: FrameSize { width: 2, height: 2 },
             slots: Vec::new(),
         };
@@ -268,6 +282,7 @@ fn pack(slots: Vec<(IRect, Vec<usize>)>) -> AtlasPlan {
         .min_by_key(|(size, _)| (u64::from(size.width) * u64::from(size.height), size.width))
         .expect("at least one atlas width");
     AtlasPlan {
+        individual: false,
         size,
         slots: slots
             .into_iter()

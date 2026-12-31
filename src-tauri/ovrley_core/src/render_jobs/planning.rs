@@ -349,6 +349,16 @@ pub fn plan_single_render(
     resources: Option<&dyn RasterResourceResolver>,
     map_source: Option<MapSource>,
 ) -> CoreResult<PlannedVideoRender> {
+    plan_single_with_outputs(raw, activity_end, resources, map_source, None)
+}
+
+pub(crate) fn plan_single_with_outputs(
+    raw: RenderConfig,
+    activity_end: f64,
+    resources: Option<&dyn RasterResourceResolver>,
+    map_source: Option<MapSource>,
+    individual: Option<crate::encode::pipeline::individual::IndividualExport>,
+) -> CoreResult<PlannedVideoRender> {
     let raw_scene = raw.scene.clone();
     let mut config = validate_render_config_with_resources(raw, resources)?;
     let (mode, sampling_fps, activity_offset) = if raw_scene.composite_video_path.is_some() {
@@ -365,28 +375,48 @@ pub fn plan_single_render(
             offset,
         )
     } else {
-        let scene = &config.scene;
-        let fps = Fps::new(scene.fps as u32, 1)?;
+        let scene = &mut config.scene;
+        let fps = match &individual {
+            Some(job) => job.fps,
+            None => Fps::new(scene.fps as u32, 1)?,
+        };
         let count = fps.frame_count_for_duration(scene.end - scene.start)?;
-        (
-            plan_transparent_render(
-                scene,
-                validate_ffmpeg_config(
-                    raw_scene.ffmpeg,
-                    CodecSelection::Transparent(TransparentCodecId::ProresKs),
-                )?,
-                count,
-                fps.divided_by(scene.update_rate)?,
-                ActivityCoverage {
-                    start: scene.start,
-                    end: scene.end,
-                    blank_leading_frame_count: 0,
-                    frame_count: count,
-                },
-            )?,
-            fps,
-            scene.start,
-        )
+        let offset = scene.start;
+        let coverage = if individual.is_some() {
+            let coverage = ActivityCoverage::for_video_or_blank(
+                scene.end - offset, offset, activity_end, fps, count,
+            )?;
+            scene.start = coverage.start;
+            scene.end = coverage.end;
+            coverage
+        } else {
+            ActivityCoverage {
+                start: scene.start,
+                end: scene.end,
+                blank_leading_frame_count: 0,
+                frame_count: count,
+            }
+        };
+        let ffmpeg = validate_ffmpeg_config(
+            raw_scene.ffmpeg,
+            CodecSelection::Transparent(TransparentCodecId::ProresKs),
+        )?;
+        if individual.is_some() && (!ffmpeg.output_args.is_empty()
+            || ffmpeg.container.as_deref().is_some_and(|container| container != "mov"))
+        {
+            return Err(CoreError::Config("Individual widgets require MOV without custom FFmpeg arguments".into()));
+        }
+        let mut mode = plan_transparent_render(
+            scene,
+            ffmpeg,
+            count,
+            fps.divided_by(scene.update_rate)?,
+            coverage,
+        )?;
+        if let VideoRenderModePlan::Transparent(render) = &mut mode {
+            render.individual = individual;
+        }
+        (mode, fps, offset)
     };
     Ok(PlannedVideoRender {
         config,
@@ -504,6 +534,7 @@ fn plan_transparent_render(
     require_even_transparent_size(scene.presentation.width, scene.presentation.height)?;
     let frames = FrameProductionPlan::decimated(layout_frame_count, scene.update_rate)?;
     Ok(VideoRenderModePlan::Transparent(TransparentRenderPlan {
+        individual: None,
         frames,
         ffmpeg: build_ffmpeg_settings(&ffmpeg)?,
         layout_frame_count: layout_frame_count as u32,

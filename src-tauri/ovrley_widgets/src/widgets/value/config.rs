@@ -126,6 +126,8 @@ pub struct ValueConfig {
     #[serde(default)]
     pub renumber_laps: Option<bool>,
     #[serde(default)]
+    pub lap_log_rows: Option<u32>,
+    #[serde(default)]
     pub width: Option<f32>,
     #[serde(default)]
     pub height: Option<f32>,

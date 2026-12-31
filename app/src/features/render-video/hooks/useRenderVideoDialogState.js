@@ -14,7 +14,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { normalizeUpdateRateForFps } from '@/lib/update-rate'
 import { useFpsMode } from '@/hooks/useFpsMode'
-import { saveSinglePath } from '@/lib/file-dialog'
+import { openDirectoryPath, saveSinglePath } from '@/lib/file-dialog'
+import { widgetChoices, selectedFilenames } from '../utils/individualWidgets'
 import { OUTPUT_FORMATS, OUTPUT_FORMATS_BY_VALUE } from '../data/renderConstants'
 import {
   getExportCodecForSelection,
@@ -90,6 +91,7 @@ export default function useRenderVideoDialogState({
     onFpsChange: (fps) => {
       onSettingsChange({
         fps,
+        ntsc: false,
         widgetUpdateRate: normalizeUpdateRateForFps(fps, settings?.widgetUpdateRate),
       })
     },
@@ -160,11 +162,28 @@ export default function useRenderVideoDialogState({
 
   const handleRenderTargetChange = useCallback(
     (renderTarget) => {
+      if (renderTarget === 'individual') {
+        onSettingsChange({
+          renderTarget: 'current',
+          individual: true,
+          exportMode: 'transparent',
+          widgets: settings.widgets ?? widgetChoices(config, t),
+          padding: settings.padding ?? 32,
+          widgetFolder: settings.widgetFolder ?? null,
+          ntsc: false,
+        })
+        return
+      }
       // Composite output needs a source video; the current-video target falls
       // back to transparent export when nothing is imported.
-      onSettingsChange(renderTarget === 'current' && !hasImportedVideo ? { renderTarget, exportMode: 'transparent' } : { renderTarget })
+      onSettingsChange({
+        renderTarget,
+        individual: false,
+        ntsc: false,
+        ...(renderTarget === 'current' && !hasImportedVideo && { exportMode: 'transparent' }),
+      })
     },
-    [hasImportedVideo, onSettingsChange],
+    [hasImportedVideo, onSettingsChange, settings, config, t],
   )
 
   const handleExportModeChange = useCallback(
@@ -264,8 +283,29 @@ export default function useRenderVideoDialogState({
   }, [batch, isBatchTarget, onConfirm])
   const handleCancel = useCallback(() => onCancel(settings.renderTarget), [onCancel, settings])
 
+  let widgetError = null
+  if (settings?.individual) {
+    try {
+      selectedFilenames(settings.widgets)
+      if (!Number.isInteger(settings.padding) || settings.padding < 0 || settings.padding > 8192)
+        widgetError = t('render-video.paddingError', 'Enter a whole number from 0 to 8192.')
+    } catch (error) {
+      widgetError = error.message
+    }
+  }
+  const changeWidget = (id, patch) => onSettingsChange({ widgets: settings.widgets.map((item) => (item.id === id ? { ...item, ...patch } : item)) })
+  const selectWidgets = (selected) => onSettingsChange({ widgets: settings.widgets.map((item) => ({ ...item, selected })) })
+  const pickWidgetFolder = async () => {
+    const widgetFolder = await openDirectoryPath({ defaultPath: settings.widgetFolder })
+    if (widgetFolder) onSettingsChange({ widgetFolder })
+  }
+
   return {
     ...batch,
+    changeWidget,
+    selectWidgets,
+    pickWidgetFolder,
+    widgetError,
     availableCodecs,
     batchSnapshot,
     batchFinished,
@@ -274,20 +314,28 @@ export default function useRenderVideoDialogState({
     batchQueue,
     batchStartDisabled,
     config,
-    containerFps,
+    containerFps: settings?.ntsc ? (containerFps * 1000) / 1001 : containerFps,
     currentItemProgress,
     exportMode,
     // Composite output follows the source video's frame rate: the imported
     // video's when rendering it, each queued video's own in batch mode.
     fpsLocked: exportMode === 'composite' && (isBatchTarget || Boolean(lockedVideoFps)),
-    fpsMode,
+    fpsMode: settings?.ntsc ? 'ntsc' + settings.fps : fpsMode,
     handleAccelerationChange,
     handleApplyImportedVideoRange,
     handleCancel,
     isCancelling,
     handleCustomFpsChange,
     handleExportModeChange,
-    handleFpsModeChange,
+    handleFpsModeChange: (value) => {
+      if (value.startsWith('ntsc')) {
+        const fps = Number(value.slice(4))
+        onSettingsChange({ fps, ntsc: true, widgetUpdateRate: normalizeUpdateRateForFps(fps, settings.widgetUpdateRate) })
+      } else {
+        if (settings.ntsc) onSettingsChange({ ntsc: false })
+        handleFpsModeChange(value)
+      }
+    },
     handleRenderTargetChange,
     handleOutputFormatChange,
     handleQualityTypeChange,
@@ -312,7 +360,8 @@ export default function useRenderVideoDialogState({
     platformOs,
     renderProgress,
     renderSummaryItems: settings ? getRenderSummaryItems({ ...derived, settings, OUTPUT_FORMATS }, t) : [],
-    renderStartDisabled: renderStartDisabled || submissionPending || !settings?.outputPath,
+    renderStartDisabled:
+      renderStartDisabled || submissionPending || (settings?.individual ? !settings.widgetFolder || !!widgetError : !settings?.outputPath),
     renderingVideo,
     resolutionMismatch,
     selectedAccelerationOptions,
@@ -332,7 +381,7 @@ export default function useRenderVideoDialogState({
     visibleBatchQueue,
     showBatchProgress: isBatchTarget && (batch.batchRunning || batchFinished),
     showContainerFps: !isBatchTarget || exportMode !== 'composite',
-    showExportModeOverride: hasImportedVideo || isBatchTarget,
+    showExportModeOverride: !settings?.individual && (hasImportedVideo || isBatchTarget),
     showExportRangeSettings: exportMode !== 'composite' && !isBatchTarget,
     showVideoImportedBadge: hasImportedVideo && !isBatchTarget,
     showVideoRequiredBadge: !hasImportedVideo && !isBatchTarget,

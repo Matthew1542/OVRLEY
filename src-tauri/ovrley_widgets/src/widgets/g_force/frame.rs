@@ -26,8 +26,7 @@ impl TextRun {
 }
 
 pub struct GForceFrame {
-    value: TextRun,
-    unit: Option<TextRun>,
+    label: Option<(TextRun, Option<TextRun>)>,
     marker_radius: f32,
     marker_paint: Paint,
     pub state: GForceFrameState,
@@ -47,9 +46,11 @@ impl GForceFrame {
             self.marker_radius,
             &self.marker_paint,
         );
-        self.value.draw(canvas);
-        if let Some(unit) = &self.unit {
-            unit.draw(canvas);
+        if let Some((value, unit)) = &self.label {
+            value.draw(canvas);
+            if let Some(unit) = unit {
+                unit.draw(canvas);
+            }
         }
     }
 }
@@ -71,31 +72,6 @@ pub fn prepare_g_force_frame(
         layout.radius,
         widget.label_decimals,
     );
-    let font_size = widget.label_font_size * scale;
-    let line_height = font_size * 0.92;
-    let margin = font_size * 0.05;
-    let top = widget.y + layout.center_y + layout.radius - line_height - margin
-        + widget.label_offset_y * scale;
-    let style = ResolvedTextStyle {
-        x: widget.x + layout.center_x + layout.radius + margin + widget.label_offset_x * scale,
-        y: top,
-        font_name: Some(widget.label_font.clone()),
-        font_size,
-        font_weight: widget_font_weight(),
-        italic: false,
-        letter_spacing: 0.0,
-        line_height,
-        color: parse_color(&widget.label_color, widget.opacity),
-        opacity: widget.opacity,
-        shadow_color: (scene.shadow_strength > 0.0)
-            .then(|| parse_color(&scene.shadow_color, widget.opacity)),
-        shadow_strength: scene.shadow_strength * scale,
-        shadow_distance: scene.shadow_distance * scale,
-        border_color: None,
-        border_thickness: 0.0,
-        numerals: scene.numerals,
-    };
-    let font = resolve_font(fonts, Some(&widget.label_font), font_size)?;
     let mut content_bounds = Rect::from_xywh(
         widget.x + layout.center_x - layout.radius,
         widget.y + layout.center_y - layout.radius,
@@ -110,44 +86,74 @@ pub fn prepare_g_force_frame(
         marker_radius * 2.0,
     ));
     let mut bounds = content_bounds;
-    let mut prepare_text = |text: &str, style: ResolvedTextStyle| -> (TextRun, f32) {
-        let (path, width) = layout_text_path(text, &font, style.numerals);
-        // Outline bounds scale continuously; glyph-mask bounds step in whole pixels.
-        let ink = path.compute_tight_bounds();
-        let baseline = style.y + (line_height - ink.height()) * 0.5 - ink.top;
-        bounds.join(ink.with_offset((style.x, baseline)));
-        content_bounds.join(Rect::new(
-            style.x,
-            baseline + ink.top,
-            style.x + width,
-            baseline + ink.bottom,
-        ));
-        let run = TextRun {
-            path: path.with_offset((style.x, baseline)),
-            paints: TextPaints::new(&style),
+    let label = if widget.show_label {
+        let font_size = widget.label_font_size * scale;
+        let line_height = font_size * 0.92;
+        let margin = font_size * 0.05;
+        let top = widget.y + layout.center_y + layout.radius - line_height - margin
+            + widget.label_offset_y * scale;
+        let style = ResolvedTextStyle {
+            x: widget.x + layout.center_x + layout.radius + margin + widget.label_offset_x * scale,
+            y: top,
+            font_name: Some(widget.label_font.clone()),
+            font_size,
+            font_weight: widget_font_weight(),
+            italic: false,
+            letter_spacing: 0.0,
+            line_height,
+            color: parse_color(&widget.label_color, widget.opacity),
+            opacity: widget.opacity,
+            shadow_color: (scene.shadow_strength > 0.0)
+                .then(|| parse_color(&scene.shadow_color, widget.opacity)),
+            shadow_strength: scene.shadow_strength * scale,
+            shadow_distance: scene.shadow_distance * scale,
+            border_color: None,
+            border_thickness: 0.0,
+            numerals: scene.numerals,
         };
-        (run, width)
-    };
-    let value_text = if state.magnitude.is_some() {
-        state
-            .label
-            .strip_suffix(" G")
-            .expect("formatted G-force text")
+        let font = resolve_font(fonts, Some(&widget.label_font), font_size)?;
+        let mut prepare_text = |text: &str, style: ResolvedTextStyle| -> (TextRun, f32) {
+            let (path, width) = layout_text_path(text, &font, style.numerals);
+            // Outline bounds scale continuously; glyph-mask bounds step in whole pixels.
+            let ink = path.compute_tight_bounds();
+            let baseline = style.y + (line_height - ink.height()) * 0.5 - ink.top;
+            bounds.join(ink.with_offset((style.x, baseline)));
+            content_bounds.join(Rect::new(
+                style.x,
+                baseline + ink.top,
+                style.x + width,
+                baseline + ink.bottom,
+            ));
+            let run = TextRun {
+                path: path.with_offset((style.x, baseline)),
+                paints: TextPaints::new(&style),
+            };
+            (run, width)
+        };
+        let value_text = if state.magnitude.is_some() {
+            state
+                .label
+                .strip_suffix(" G")
+                .expect("formatted G-force text")
+        } else {
+            &state.label
+        };
+        let (value, value_width) = prepare_text(value_text, style.clone());
+        let unit = state.magnitude.is_some().then(|| {
+            prepare_text(
+                &widget.label_unit,
+                ResolvedTextStyle {
+                    x: style.x + value_width + 3.0,
+                    color: parse_color(&widget.label_unit_color, widget.opacity),
+                    ..style
+                },
+            )
+            .0
+        });
+        Some((value, unit))
     } else {
-        &state.label
+        None
     };
-    let (value, value_width) = prepare_text(value_text, style.clone());
-    let unit = state.magnitude.is_some().then(|| {
-        prepare_text(
-            &widget.label_unit,
-            ResolvedTextStyle {
-                x: style.x + value_width + 3.0,
-                color: parse_color(&widget.label_unit_color, widget.opacity),
-                ..style
-            },
-        )
-        .0
-    });
     let shadow_padding = if scene.shadow_strength > 0.0 {
         (scene.shadow_strength * 3.0 + scene.shadow_distance) * scale
     } else {
@@ -167,8 +173,7 @@ pub fn prepare_g_force_frame(
         widget.marker_opacity * widget.opacity,
     ));
     Ok(GForceFrame {
-        value,
-        unit,
+        label,
         marker_radius,
         marker_paint,
         state,

@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { useAvailableFonts } from '@/hooks/useFonts'
 import { FontSection } from '../widgetEditorSections'
-import { ColorField, SelectField, SliderField, TextField, ToggleField } from '../widgetFormControls'
+import { ColorField, NumberField, SelectField, SliderField, TextField, ToggleField } from '../widgetFormControls'
 import { useTranslation } from 'react-i18next'
 
 /**
@@ -15,12 +15,13 @@ import { useTranslation } from 'react-i18next'
  *
  * @param {object} props
  * @param {object} props.widget - Lap timer widget configuration.
+ * @param {Function} props.setNumericField - Commits the visible row count.
  * @param {Function} props.updateWidgetData - Updates widget data.
  * @param {Function} props.updateWidgetDraft - Applies a live widget draft, published once per frame.
  * @param {Function} props.commitWidgetDraft - Commits the live widget draft.
  * @returns {JSX.Element} Lap timer controls.
  */
-export default function LapTimerDisplaySection({ widget, updateWidgetData, updateWidgetDraft, commitWidgetDraft }) {
+export default function LapTimerDisplaySection({ widget, updateWidgetData, updateWidgetDraft, commitWidgetDraft, setNumericField }) {
   const { t } = useTranslation()
   const availableFonts = useAvailableFonts()
 
@@ -33,10 +34,21 @@ export default function LapTimerDisplaySection({ widget, updateWidgetData, updat
         options={DISPLAY_TYPE_DEFINITIONS.lap_timer.modes.map(({ value, label, labelKey }) => ({ value, label: t(labelKey, label) }))}
       />
       {widget.data.lap_timer_mode === 'lap_log' ? (
-        <div className="flex items-center justify-between gap-2 pl-1">
-          <Label className="pt-1 text-[0.667rem] text-muted-foreground uppercase font-bold">{t('widget-editor.renumberLaps', 'Renumber laps')}</Label>
-          <ToggleField checked={widget.data.renumber_laps} onCheckedChange={(renumber_laps) => updateWidgetData(widget.id, { renumber_laps })} />
-        </div>
+        <>
+          <NumberField
+            label={t('widget-editor.lapLogRows', 'Laps shown (0 = all)')}
+            value={widget.data.lap_log_rows}
+            min={0}
+            max={4294967295}
+            onChange={(rawValue) => setNumericField(widget.id, 'lap_log_rows', rawValue, { min: 0, max: 4294967295 })}
+          />
+          <div className="flex items-center justify-between gap-2 pl-1">
+            <Label className="pt-1 text-[0.667rem] text-muted-foreground uppercase font-bold">
+              {t('widget-editor.renumberLaps', 'Renumber laps')}
+            </Label>
+            <ToggleField checked={widget.data.renumber_laps} onCheckedChange={(renumber_laps) => updateWidgetData(widget.id, { renumber_laps })} />
+          </div>
+        </>
       ) : null}
       <DecimalPlacesField widget={widget} updateWidgetDraft={updateWidgetDraft} commitWidgetDraft={commitWidgetDraft} />
       <FontSection widget={widget} updateWidgetData={updateWidgetData} updateWidgetDraft={updateWidgetDraft} commitWidgetDraft={commitWidgetDraft} />

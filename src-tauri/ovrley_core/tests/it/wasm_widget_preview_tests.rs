@@ -1799,7 +1799,7 @@ fn lap_timer_preview() -> (PreviewSession, Value) {
         "font": "Inter.ttf", "font_size": 48, "color": "#abcdef", "opacity": 0.8,
         "label_font": "Teko.ttf", "label_font_size": 17.5, "label_color": "#123456",
         "show_label": true, "label": "Current Lap", "lap_timer_mode": "current_lap",
-        "positive_delta_color": "#00ff00", "negative_delta_color": "#ff0000", "decimals": 3, "renumber_laps": true,
+        "positive_delta_color": "#00ff00", "negative_delta_color": "#ff0000", "decimals": 3, "lap_log_rows": 0, "renumber_laps": true,
     });
     (preview, request)
 }
@@ -2078,11 +2078,28 @@ fn g_force_preview() -> (PreviewSession, Value) {
         "border_thickness": 2, "border_color": "#ffffff", "border_opacity": 0.7,
         "marker_size": 12, "marker_color": "#40e0d0", "marker_opacity": 0.9,
         "axis_horizontal": "x", "axis_vertical": "y", "invert_horizontal": false, "invert_vertical": false,
+        "show_label": true,
         "clip_percentile": 80, "label_font": "Inter.ttf", "label_font_size": 24,
         "label_color": "#abcdef", "label_decimals": 1, "label_unit": "G", "label_unit_color": "#aaaaaa",
         "label_offset_x": 11.25, "label_offset_y": -17.5,
     });
     (preview, request)
+}
+
+#[test]
+fn g_force_hidden_label_excludes_text_from_bounds_and_needs_no_label_font() {
+    let (mut preview, mut request) = g_force_preview();
+    request["widget"]["show_label"] = json!(false);
+    request["widget"]["label_font"] = json!("NotLoaded.ttf");
+    request["widget"]["label_offset_x"] = json!(100);
+    let id = preview.create_widget(serde_json::from_value(request).unwrap()).unwrap();
+    preview.render(1.0).unwrap();
+    let geometry: Value = serde_json::from_slice(preview.widgets[&id].geometry()).unwrap();
+    // The dial stays square at any scene scale when no text extends to its right.
+    let width = geometry["content"]["width"].as_f64().unwrap();
+    let height = geometry["content"]["height"].as_f64().unwrap();
+    assert!((width - height).abs() < 0.001, "{geometry}");
+    assert!(preview.widgets[&id].pixels().iter().any(|byte| *byte != 0));
 }
 
 #[test]

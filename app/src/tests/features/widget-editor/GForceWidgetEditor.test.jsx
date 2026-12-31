@@ -32,6 +32,19 @@ function makeWidget(variant = {}) {
   }
 }
 
+test('G-force label defaults on and can be hidden without removing the plot', async () => {
+  const user = userEvent.setup()
+  const updateWidgetData = vi.fn()
+  const { rerender } = render(<GForceWidgetEditor widget={makeWidget()} updateWidgetData={updateWidgetData} />)
+  const toggle = screen.getByRole('switch', { name: 'Label' })
+  expect(toggle).toBeChecked()
+  await user.click(toggle)
+  expect(updateWidgetData.mock.calls[0][1].display_variants.g_force.show_label).toBe(false)
+  rerender(<GForceWidgetEditor widget={makeWidget({ show_label: false })} updateWidgetData={updateWidgetData} />)
+  expect(screen.queryByText('Label Font')).not.toBeInTheDocument()
+  expect(screen.getByText('Marker Size')).toBeInTheDocument()
+})
+
 describe('GForceWidgetEditor axis controls', () => {
   test('swaps axes when a direction selects the axis used by the other direction', async () => {
     const user = userEvent.setup()

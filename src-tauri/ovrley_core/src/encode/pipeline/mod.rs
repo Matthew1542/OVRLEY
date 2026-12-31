@@ -6,6 +6,7 @@ mod buffers;
 #[doc(hidden)]
 pub mod diagnostics;
 mod frames;
+pub(crate) mod individual;
 mod process;
 
 use std::collections::BTreeMap;
@@ -196,7 +197,11 @@ pub(crate) fn encode_video(
             (VideoEncoding::Composite(encoding), atlas)
         }
         // FFmpeg copies the planned atlas slots back onto the transparent full frame.
-        VideoEncodingRequest::Transparent(plan) => {
+        VideoEncodingRequest::Transparent(mut plan) => {
+            if let Some(job) = plan.individual.take() {
+                return job.encode(&binary, &export, plan, controller, target, &frame_indices,
+                    activity.file_name.as_deref(), &mut prepare_profiler);
+            }
             let atlas = export.plan_atlas(
                 &frame_indices,
                 SlotPlacement::Copy,

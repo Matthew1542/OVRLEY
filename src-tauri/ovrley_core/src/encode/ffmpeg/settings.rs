@@ -42,6 +42,18 @@ impl FfmpegSettings {
         fps: &str,
         input_pix_fmt: &str,
     ) -> Vec<String> {
+        let mut args = self.raw_input(atlas, fps, input_pix_fmt);
+        let filters = [transparent_atlas_filter(atlas, frame_size), self.filter_complex.clone()];
+        let filters: Vec<String> = filters.into_iter().flatten().collect();
+        if !filters.is_empty() {
+            args.extend(["-vf".to_string(), filters.join(",")]);
+        }
+        args.extend(self.output_args.iter().cloned());
+        args.extend(["-y".to_string(), output_path.to_string_lossy().into_owned()]);
+        args
+    }
+
+    pub(crate) fn raw_input(&self, atlas: &AtlasPlan, fps: &str, input_pix_fmt: &str) -> Vec<String> {
         let mut args = vec!["-loglevel".to_string(), self.loglevel.clone()];
         args.extend(self.input_args.iter().cloned());
         args.extend([
@@ -56,13 +68,6 @@ impl FfmpegSettings {
             "-i".to_string(),
             "-".to_string(),
         ]);
-        let filters = [transparent_atlas_filter(atlas, frame_size), self.filter_complex.clone()];
-        let filters: Vec<String> = filters.into_iter().flatten().collect();
-        if !filters.is_empty() {
-            args.extend(["-vf".to_string(), filters.join(",")]);
-        }
-        args.extend(self.output_args.iter().cloned());
-        args.extend(["-y".to_string(), output_path.to_string_lossy().into_owned()]);
         args
     }
 }

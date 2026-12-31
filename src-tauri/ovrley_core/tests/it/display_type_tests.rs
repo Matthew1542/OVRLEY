@@ -221,6 +221,7 @@ fn complete_g_force_display_type_validates_with_canonical_marker_and_label_field
             "invert_horizontal": false,
             "invert_vertical": false,
             "clip_percentile": 99,
+            "show_label": true,
             "label_font": "Arial.ttf",
             "label_font_size": 14,
             "label_color": "#ffffff",

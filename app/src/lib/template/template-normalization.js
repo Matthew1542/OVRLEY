@@ -188,6 +188,9 @@ function normalizeValue(value = {}, globalDefaults) {
     }
     const mode = requireDisplayMode(withDefaults.display_type, value.lap_timer_mode)
     if (value.label_font_size === undefined) withDefaults.label_font_size = mode.defaults.label_font_size
+    if (!Number.isInteger(withDefaults.lap_log_rows) || withDefaults.lap_log_rows < 0 || withDefaults.lap_log_rows > 4294967295) {
+      throw new Error(`Invalid lap_log_rows: ${String(withDefaults.lap_log_rows)}`)
+    }
     if (typeof withDefaults.renumber_laps !== 'boolean') {
       throw new Error(`Invalid renumber_laps: ${String(withDefaults.renumber_laps)}`)
     }

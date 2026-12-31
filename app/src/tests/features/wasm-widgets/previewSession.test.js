@@ -155,6 +155,23 @@ test('elevation playback uploads changed pixels while translation only presents 
   session.dispose()
 })
 
+test('G-force text loads the value font and renders through playback without a gauge label font', async () => {
+  previewFont.mockImplementation(({ font }) => (font === 'Value.ttf' ? Promise.resolve([1, 2, 3]) : new Promise(() => {})))
+  const { module, session, snapshot, error } = setup()
+  const widget = { id: 'g', type: 'g_force', data: { value: 'g_force', display_type: 'text', font: 'Value.ttf' } }
+  const next = { ...snapshot, widgets: [widget] }
+  session.setSnapshot(next)
+  await Promise.resolve()
+  vi.advanceTimersToNextFrame()
+  expect(previewFont).toHaveBeenCalledWith({ font: 'Value.ttf' })
+  expect(module._ovrley_preview_widget_create).toHaveBeenCalledOnce()
+  session.setSnapshot({ ...next, second: 1.25 })
+  vi.advanceTimersToNextFrame()
+  expect(module._ovrley_preview_render.mock.calls.at(-1)[1]).toBe(1.25)
+  expect(error).toHaveBeenLastCalledWith(null)
+  session.dispose()
+})
+
 test.each(['g_force', 'heading', 'elevation', 'diving_profile'])(
   '%s prepares its label font independently and reuses its handle through playback before disposal',
   async (type) => {
@@ -166,6 +183,7 @@ test.each(['g_force', 'heading', 'elevation', 'diving_profile'])(
       data: {
         value: type,
         display_type: type === 'heading' ? 'heading_tape' : type,
+        ...(type === 'g_force' ? { show_label: true } : {}),
         font: 'Unused.ttf',
         label_font: 'Label.ttf',
         ...(type === 'elevation' ? { point_label: { font: 'Label.ttf' }, show_elevation_metric: true, show_elevation_imperial: false } : {}),

@@ -55,6 +55,7 @@ impl FrameProductionPlan {
 /// Fixed input to the transparent pipeline; timing is supplied by the job owner.
 #[derive(Clone, Debug)]
 pub struct TransparentRenderPlan {
+    pub(crate) individual: Option<crate::encode::pipeline::individual::IndividualExport>,
     pub(crate) frames: FrameProductionPlan,
     pub(crate) ffmpeg: FfmpegSettings,
     pub layout_frame_count: u32,

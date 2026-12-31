@@ -12,14 +12,15 @@ use serde::Serialize;
 use super::activity::RenderActivity;
 use super::batch_state::BatchState;
 use super::inspection::verify_composite_source_resolution;
-use super::planning::{plan_single_render, PlannedVideoRender, VideoRenderModePlan};
+use super::planning::{plan_single_with_outputs, PlannedVideoRender, VideoRenderModePlan};
 use crate::activity::schema::ParsedActivity;
 use crate::activity::{parse_activity_json, validate_render_activity};
 use crate::debug::RenderProgress;
 use crate::encode::pipeline::{encode_video, VideoEncodingRequest};
 use crate::encode::progress::{ProgressSink, RenderController};
 use crate::error::{CoreError, CoreResult};
-use crate::normalize::parse_config_json;
+use crate::normalize::parse_config_value;
+use crate::encode::pipeline::individual::IndividualExport;
 use crate::output::{RenderOutputKind, RenderOutputTarget};
 use crate::paths::AppPaths;
 use crate::raster::RasterResourceResolver;
@@ -128,16 +129,23 @@ impl RenderExecutionService {
         resources: Option<&dyn RasterResourceResolver>,
         map_source: Option<MapSource>,
     ) -> CoreResult<RenderAccepted> {
-        let config = parse_config_json(config_json)?;
+        let json = serde_json::from_str(config_json)
+            .map_err(|e| CoreError::Config(format!("config JSON: {e}")))?;
+        let config = parse_config_value(&json)?;
+        let individual = IndividualExport::parse(&json, &config)?;
         let kind = if config.scene.composite_video_path.is_some() {
             RenderOutputKind::Composite
         } else {
             RenderOutputKind::Transparent
         };
-        let target = RenderOutputTarget::validate(output_path, kind, overwrite)?;
+        let target = if let Some(job) = &individual {
+            job.target(output_path)?
+        } else {
+            RenderOutputTarget::validate(output_path, kind, overwrite)?
+        };
         let activity = parse_activity_json(parsed_activity_json)?;
         let end = validate_render_activity(&activity)?;
-        let plan = plan_single_render(config, end, resources, map_source)?;
+        let plan = plan_single_with_outputs(config, end, resources, map_source, individual)?;
         let reservation = self.reserve()?;
         let accepted = RenderAccepted {
             started: true,

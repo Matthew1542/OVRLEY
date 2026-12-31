@@ -76,7 +76,8 @@ export default function useRenderWorkflow({ backendStatus }) {
     (updates) => {
       if (isRendererBusy(useStore.getState())) return
       if (updates.renderTarget !== undefined) useStore.getState().setRenderTarget(updates.renderTarget)
-      if (updates.outputPath !== undefined || updates.exportMode !== undefined) clearOutputReview()
+      if (updates.outputPath !== undefined || updates.exportMode !== undefined || updates.widgetFolder !== undefined || updates.widgets !== undefined)
+        clearOutputReview()
       setRenderSettingsDraft((draft) => {
         if (draft === null) return draft
         const next = { ...draft, ...updates }
@@ -113,6 +114,10 @@ export default function useRenderWorkflow({ backendStatus }) {
           },
         })
       } catch (error) {
+        if (renderSettingsDraft.individual) {
+          setOutputPathError(error)
+          return
+        }
         if (target === 'batch' && error.code === 'reinspectionRequired') throw error
         else if (target === 'current' && error.code === 'already_exists') setPendingOverwritePath(renderSettingsDraft.outputPath)
         else if (target === 'current' && error.code === 'output_error') setOutputPathError(error)
