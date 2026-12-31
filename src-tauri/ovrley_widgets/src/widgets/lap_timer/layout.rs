@@ -1,12 +1,12 @@
 //! Shared lap typography, stable table columns and reusable label/completed-lap glyphs.
 use super::{
     format::{
-        best_completed_lap, delta_color, format_lap_delta, format_lap_duration, LapHistory,
+        best_completed_lap, delta_color, format_lap_delta, format_lap_duration, placeholder, LapHistory,
         LapTimerContent,
     },
     frame::{LapTimerFrame, TextLayer, TextRun},
     validation::{LapTimerMode, ValidatedLapTimer},
-    LINE_HEIGHT_RATIO, LOG_COLUMN_GAP_RATIO, LOG_HEADER_OPACITY, LOG_ROW_GAP_RATIO, PLACEHOLDER,
+    LINE_HEIGHT_RATIO, LOG_COLUMN_GAP_RATIO, LOG_HEADER_OPACITY, LOG_ROW_GAP_RATIO,
     TABLE_VERTICAL_METRICS_TEXT,
 };
 use crate::{
@@ -144,7 +144,7 @@ pub fn prepare_lap_timer_layout(
                     &layout.value_font,
                 )?,
                 TextRun::cell(
-                    &format_lap_duration(*duration),
+                    &format_lap_duration(*duration, config.decimals),
                     layout.column_rights[1],
                     data_top,
                     &style,
@@ -175,7 +175,7 @@ pub fn prepare_lap_timer_layout(
             let mut best = f64::INFINITY;
             for (_, duration) in enabled {
                 best = best.min(*duration);
-                let text = format_lap_duration(best);
+                let text = format_lap_duration(best, config.decimals);
                 if !layout.best_values.contains_key(&text) {
                     let run = TextRun::new(
                         &text,
@@ -287,7 +287,7 @@ impl LapTimerLayout {
                     runs.extend(rows[lap_index].iter().cloned().map(|run| run.offset_y(y)));
                     let delta = best.map(|best| history.durations[lap_index] - best);
                     runs.push(self.delta_cell(
-                        &format_lap_delta(delta),
+                        &format_lap_delta(delta, self.config.decimals),
                         delta_color(
                             self.config.positive_delta_color,
                             self.config.negative_delta_color,
@@ -314,7 +314,7 @@ impl LapTimerLayout {
         let mut runs = Vec::new();
         match content {
             LapTimerContent::Hidden => runs.push(TextRun::new(
-                PLACEHOLDER,
+                &placeholder(self.config.decimals),
                 TABLE_VERTICAL_METRICS_TEXT,
                 self.style.clone(),
                 &self.value_font,

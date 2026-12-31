@@ -1,8 +1,7 @@
 //! Assembly of canonical lap-timing series during activity finalization.
 //!
 //! This module coordinates boundary resolution, sample-aligned live lap times,
-//! lap duration metadata, and distance-based deltas. The activity's end closes
-//! the final observed lap, so every lap start has a duration.
+//! lap duration metadata, and distance-based deltas.
 
 use super::boundaries::resolve_laps;
 use super::LapTimingResult;
@@ -13,7 +12,7 @@ use ovrley_widgets::widgets::lap_timer::delta::compute_delta_to_best;
 ///
 /// Explicit source laps take precedence over beacon or VBO timing markers. All
 /// output series align with `elapsed_series`; compact durations hold one entry
-/// per lap start, the last closed by the activity's end.
+/// per timed lap start.
 pub(crate) fn derive_lap_timing(
     elapsed_series: &[f64],
     distance_series: &[Option<f64>],
@@ -31,6 +30,7 @@ pub(crate) fn derive_lap_timing(
         elapsed_series,
         &resolved.lap_number,
         &resolved.lap_start_elapsed,
+        resolved.finish_elapsed,
     );
     let best_lap_time_seconds = lap_durations_seconds
         .iter()
@@ -71,11 +71,13 @@ fn empty_result(sample_count: usize) -> LapTimingResult {
 
 /// Computes sample-aligned live lap times and the duration of every lap.
 ///
-/// Each lap start closes the previous lap; the final sample closes the last.
+/// Each start closes the previous lap. Without an explicit finish, the final
+/// sample closes the last lap.
 fn compute_lap_times(
     elapsed: &[f64],
     lap_number: &[i64],
     lap_start_elapsed: &[f64],
+    finish_elapsed: Option<f64>,
 ) -> (NumericSeries, Vec<f64>) {
     if elapsed.is_empty() {
         return (Vec::new(), Vec::new());
@@ -91,10 +93,10 @@ fn compute_lap_times(
                 .map(|start| elapsed - start)
         })
         .collect();
-    let activity_end = elapsed[elapsed.len() - 1];
+    let finish = finish_elapsed.unwrap_or(elapsed[elapsed.len() - 1]);
     let lap_durations_seconds = lap_start_elapsed
         .iter()
-        .zip(lap_start_elapsed.iter().skip(1).chain([&activity_end]))
+        .zip(lap_start_elapsed.iter().skip(1).chain([&finish]))
         .map(|(start, end)| end - start)
         .collect();
 

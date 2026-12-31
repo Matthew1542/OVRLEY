@@ -1,6 +1,7 @@
+import DecimalPlacesField from './DecimalPlacesField'
 import { WIDGET_TYPE_DEFINITIONS } from '@/lib/widget/widget-catalog'
 import { FontSection, IconSection, UnitsControlRow } from '../widgetEditorSections'
-import { SelectField, SliderField, ToggleField } from '../widgetFormControls'
+import { SelectField, ToggleField } from '../widgetFormControls'
 import { buildMetricUnitUpdate } from '@/lib/widget/altitude'
 import { useTranslation } from 'react-i18next'
 import { translateOptions } from '@/i18n'
@@ -52,19 +53,7 @@ export default function TextDisplaySection({ widget, updateWidgetData, updateWid
       />
 
       {definition.hasDecimalControl ? (
-        <div className="grid grid-cols-2 gap-4">
-          <SliderField
-            editable
-            label={t('widget-editor.decimals', 'Decimals')}
-            value={widget.data.decimals}
-            min={0}
-            max={definition.maxDecimals}
-            step={1}
-            valueDisplay={String(widget.data.decimals)}
-            onSliderChange={(value) => updateWidgetDraft(widget.id, { decimals: value })}
-            onSliderCommit={() => commitWidgetDraft(widget.id)}
-          />
-        </div>
+        <DecimalPlacesField widget={widget} updateWidgetDraft={updateWidgetDraft} commitWidgetDraft={commitWidgetDraft} />
       ) : null}
 
       {hasBalanceFormat ? (

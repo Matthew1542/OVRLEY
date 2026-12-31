@@ -49,6 +49,15 @@ describe('MetricWidgetEditor content alignment', () => {
 })
 
 describe('MetricWidgetEditor decimal control', () => {
+  test.each(['current_lap', 'best_lap', 'delta', 'lap_log'])('offers whole seconds through milliseconds for %s', (lap_timer_mode) => {
+    const widget = makeWidget('lap_timer', { display_type: 'lap_timer', lap_timer_mode })
+    render(<MetricWidgetEditor widget={widget} updateWidgetData={vi.fn()} setNumericField={vi.fn()} />)
+    expect(screen.getByText('Decimals')).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('slider').some((slider) => slider.getAttribute('aria-valuemax') === '3' && slider.getAttribute('aria-valuenow') === '2'),
+    ).toBe(true)
+  })
+
   test('shows a 0/1 decimal slider for speed', () => {
     render(<MetricWidgetEditor widget={makeWidget('speed', { display_unit: 'kmh' })} updateWidgetData={vi.fn()} setNumericField={vi.fn()} />)
 

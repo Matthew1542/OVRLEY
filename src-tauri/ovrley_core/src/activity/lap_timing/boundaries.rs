@@ -9,10 +9,12 @@ use crate::activity::schema::{LapMarkers, TimingMarker, TimingMarkerKind};
 
 /// Sample-aligned canonical lap IDs and exact elapsed times of their boundaries.
 pub(super) struct ResolvedLaps {
-    /// Canonical zero-based lap ID at each sample, or `-1` before the first boundary.
+    /// Canonical zero-based lap ID at each sample, or `-1` outside timed laps.
     pub(super) lap_number: Vec<i64>,
     /// Exact activity-relative elapsed time of each observed lap boundary.
     pub(super) lap_start_elapsed: Vec<f64>,
+    /// Exact finish when the last lap ends before recording stops.
+    pub(super) finish_elapsed: Option<f64>,
 }
 
 /// Planar point used only for local line-segment intersection calculations.
@@ -46,7 +48,18 @@ pub(super) fn resolve_laps(
     match lap_markers {
         LapMarkers::BeaconMarkers(beacons) => resolve_from_beacons(elapsed, beacons),
         LapMarkers::TimingMarkers(markers) => resolve_from_timing_markers(elapsed, course, markers),
+        LapMarkers::ClosedCircuitMarkers(markers) => {
+            let mut laps = resolve_from_timing_markers(elapsed, course, markers);
+            // The final crossing ends the last complete lap and begins the untimed in-lap.
+            laps.finish_elapsed = laps.lap_start_elapsed.pop();
+            let in_lap = laps.lap_start_elapsed.len() as i64;
+            for number in laps.lap_number.iter_mut().rev().take_while(|n| **n == in_lap) {
+                *number = -1;
+            }
+            laps
+        }
         LapMarkers::None => ResolvedLaps {
+            finish_elapsed: None,
             lap_number: vec![-1; elapsed.len()],
             lap_start_elapsed: Vec::new(),
         },
@@ -79,6 +92,7 @@ fn resolve_from_source(elapsed: &[f64], lap_number_source: &[Option<i64>]) -> Re
     }
 
     ResolvedLaps {
+        finish_elapsed: None,
         lap_number,
         lap_start_elapsed,
     }
@@ -91,6 +105,7 @@ fn resolve_from_source(elapsed: &[f64], lap_number_source: &[Option<i64>]) -> Re
 fn resolve_from_beacons(elapsed: &[f64], beacons: &[f64]) -> ResolvedLaps {
     if beacons.is_empty() {
         return ResolvedLaps {
+            finish_elapsed: None,
             lap_number: vec![-1; elapsed.len()],
             lap_start_elapsed: Vec::new(),
         };
@@ -115,6 +130,7 @@ fn resolve_from_beacons(elapsed: &[f64], beacons: &[f64]) -> ResolvedLaps {
         .take_while(|beacon| *beacon <= last_elapsed)
         .collect();
     ResolvedLaps {
+        finish_elapsed: None,
         lap_number,
         lap_start_elapsed,
     }
@@ -137,6 +153,7 @@ fn resolve_from_timing_markers(
 
     if start_markers.is_empty() || course.len() < 2 {
         return ResolvedLaps {
+            finish_elapsed: None,
             lap_number: vec![-1; course.len()],
             lap_start_elapsed: Vec::new(),
         };
@@ -194,6 +211,7 @@ fn resolve_from_timing_markers(
     }
 
     ResolvedLaps {
+        finish_elapsed: None,
         lap_number,
         lap_start_elapsed,
     }

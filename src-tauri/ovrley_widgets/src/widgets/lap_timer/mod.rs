@@ -13,4 +13,3 @@ const LOG_COLUMN_GAP_RATIO: f32 = 1.8;
 const LOG_ROW_GAP_RATIO: f32 = 0.38;
 const LOG_HEADER_OPACITY: f32 = 0.7;
 const TABLE_VERTICAL_METRICS_TEXT: &str = "0123456789+-:.";
-const PLACEHOLDER: &str = "--:--.--";

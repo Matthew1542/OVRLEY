@@ -1799,7 +1799,7 @@ fn lap_timer_preview() -> (PreviewSession, Value) {
         "font": "Inter.ttf", "font_size": 48, "color": "#abcdef", "opacity": 0.8,
         "label_font": "Teko.ttf", "label_font_size": 17.5, "label_color": "#123456",
         "show_label": true, "label": "Current Lap", "lap_timer_mode": "current_lap",
-        "positive_delta_color": "#00ff00", "negative_delta_color": "#ff0000", "renumber_laps": true,
+        "positive_delta_color": "#00ff00", "negative_delta_color": "#ff0000", "decimals": 3, "renumber_laps": true,
     });
     (preview, request)
 }
@@ -1844,7 +1844,7 @@ fn lap_timer_modes_match_export_pixels_sampling_and_resource_replacement() {
         }
         preview.render(1.121).unwrap();
         let revision = preview.widgets[&id].revision();
-        preview.render(1.122).unwrap();
+        preview.render(1.1211).unwrap();
         assert_eq!(preview.widgets[&id].revision(), revision, "rounded {mode} presentation is unchanged");
         preview.widgets.remove(&id);
     }
@@ -1866,7 +1866,7 @@ fn lap_timer_modes_match_export_pixels_sampling_and_resource_replacement() {
     preview.replace_activity(&bytes).unwrap();
     preview.render(4.0).unwrap();
     assert_eq!(preview.widgets[&id].pixels(), &original);
-    for (field, value) in [("label_font", Value::Null), ("font_size", json!(0)), ("label_color", json!("invalid")), ("show_label", Value::Null), ("lap_timer_mode", json!("unknown")), ("display_type", json!("text"))] {
+    for (field, value) in [("label_font", Value::Null), ("font_size", json!(0)), ("label_color", json!("invalid")), ("show_label", Value::Null), ("decimals", json!(4)), ("decimals", Value::Null), ("lap_timer_mode", json!("unknown")), ("display_type", json!("text"))] {
         let mut malformed = request.clone();
         malformed["widget"][field] = value;
         assert!(preview.create_widget(serde_json::from_value(malformed).unwrap()).is_err(), "{field}");

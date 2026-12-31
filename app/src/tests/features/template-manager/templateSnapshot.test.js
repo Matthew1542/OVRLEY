@@ -123,6 +123,7 @@ describe('template snapshot standard metric schema', () => {
       value: 'lap_timer',
       display_type: 'lap_timer',
       lap_timer_mode: 'best_lap',
+      decimals: 2,
       show_label: true,
       label: 'Best Lap',
       label_font: DEFAULT_GLOBAL_DEFAULTS.font_text,
@@ -132,6 +133,15 @@ describe('template snapshot standard metric schema', () => {
       negative_delta_color: '#61ffab',
     })
     expect(normalized.values[0]).not.toHaveProperty('display_variants')
+  })
+
+  test('defaults legacy lap times to hundredths and preserves selected precision', () => {
+    const lap = createWidgetDefaults({ type: 'lap_timer', lapTimerMode: 'lap_log' }, undefined)
+    delete lap.decimals
+    const normalize = (value) => normalizeTemplateConfig({ scene: {}, rasters: [], values: [value] }).values[0]
+    expect(normalize(lap).decimals).toBe(2)
+    for (const decimals of [0, 1, 2, 3]) expect(normalize({ ...lap, decimals }).decimals).toBe(decimals)
+    for (const decimals of [null, '2', -1, 1.5, 4]) expect(() => normalize({ ...lap, decimals })).toThrow('Invalid lap timer decimals')
   })
 
   test('populates missing lap timer label typography from globals and mode defaults on template load', () => {

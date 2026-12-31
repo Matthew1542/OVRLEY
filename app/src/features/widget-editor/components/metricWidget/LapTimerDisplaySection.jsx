@@ -1,3 +1,4 @@
+import DecimalPlacesField from './DecimalPlacesField'
 import { DISPLAY_TYPE_DEFINITIONS } from '@/lib/widget/widget-catalog'
 import { buildDisplayModeUpdate } from '@/lib/widget/widget-resolver'
 import { Type } from 'lucide-react'
@@ -37,6 +38,7 @@ export default function LapTimerDisplaySection({ widget, updateWidgetData, updat
           <ToggleField checked={widget.data.renumber_laps} onCheckedChange={(renumber_laps) => updateWidgetData(widget.id, { renumber_laps })} />
         </div>
       ) : null}
+      <DecimalPlacesField widget={widget} updateWidgetDraft={updateWidgetDraft} commitWidgetDraft={commitWidgetDraft} />
       <FontSection widget={widget} updateWidgetData={updateWidgetData} updateWidgetDraft={updateWidgetDraft} commitWidgetDraft={commitWidgetDraft} />
       <div className="space-y-4">
         <div className="flex w-full items-center gap-3">

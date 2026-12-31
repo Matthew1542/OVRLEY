@@ -142,6 +142,8 @@ pub enum LapMarkers {
     BeaconMarkers(Vec<f64>),
     /// VBO: start/finish lat/lon points.
     TimingMarkers(Vec<TimingMarker>),
+    /// Only intervals bounded by two start/finish crossings are timed.
+    ClosedCircuitMarkers(Vec<TimingMarker>),
 }
 
 /// Single lap-timing marker from a VBO `[laptiming]` section.

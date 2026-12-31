@@ -1,8 +1,5 @@
 //! Canonical lap state and formatting, independent of either host's activity storage.
-use super::{
-    validation::{LapTimerMode, ValidatedLapTimer},
-    PLACEHOLDER,
-};
+use super::validation::{LapTimerMode, ValidatedLapTimer};
 use crate::error::{WidgetError, WidgetResult};
 
 #[derive(Clone, Copy, Default)]
@@ -101,32 +98,38 @@ pub enum LapTimerContent {
     },
 }
 
-pub fn format_lap_duration(duration_seconds: f64) -> String {
-    let hundredths = (duration_seconds * 100.0).round() as u64;
-    let hours = hundredths / 360_000;
-    let minutes = if hours > 0 {
-        (hundredths / 6_000) % 60
-    } else {
-        hundredths / 6_000
-    };
-    let seconds = (hundredths / 100) % 60;
-    let remainder = hundredths % 100;
-    if hours > 0 {
-        format!("{hours:02}:{minutes:02}:{seconds:02}.{remainder:02}")
-    } else {
-        format!("{minutes:02}:{seconds:02}.{remainder:02}")
+pub(super) fn placeholder(decimals: usize) -> String {
+    if decimals == 0 {
+        return "--:--".into();
     }
+    format!("--:--.{}", "-".repeat(decimals))
 }
 
-pub fn format_lap_delta(delta_seconds: Option<f64>) -> String {
-    match delta_seconds {
-        Some(delta) => {
-            let sign = if delta < 0.0 { '-' } else { '+' };
-            let rounded_magnitude = (delta.abs() * 100.0).round() / 100.0;
-            format!("{sign}{rounded_magnitude:.2}")
-        }
-        None => "+0.00".to_string(),
+pub fn format_lap_duration(duration_seconds: f64, decimals: usize) -> String {
+    let scale = 10_u64.pow(decimals as u32);
+    let ticks = (duration_seconds * scale as f64).round() as u64;
+    let whole = ticks / scale;
+    let hours = whole / 3600;
+    let minutes = whole / 60 % 60;
+    let seconds = whole % 60;
+    let mut text = if hours > 0 {
+        format!("{hours:02}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{minutes:02}:{seconds:02}")
+    };
+    if decimals > 0 {
+        use std::fmt::Write;
+        write!(text, ".{:0decimals$}", ticks % scale).unwrap();
     }
+    text
+}
+
+pub fn format_lap_delta(delta_seconds: Option<f64>, decimals: usize) -> String {
+    let delta = delta_seconds.unwrap_or(0.0);
+    let sign = if delta < 0.0 { '-' } else { '+' };
+    let scale = 10_f64.powi(decimals as i32);
+    let magnitude = (delta.abs() * scale).round() / scale;
+    format!("{sign}{magnitude:.decimals$}")
 }
 
 pub fn delta_color(positive: [u8; 4], negative: [u8; 4], delta: Option<f64>) -> [u8; 4] {
@@ -153,31 +156,36 @@ pub fn best_completed_lap(history: LapHistory<'_>, count: usize) -> WidgetResult
 }
 
 /// Running time of the enabled active lap; the out-lap and disabled laps show the placeholder.
-fn active_lap_text(history: LapHistory<'_>, sample: LapSample) -> WidgetResult<String> {
+fn active_lap_text(
+    history: LapHistory<'_>,
+    sample: LapSample,
+    decimals: usize,
+) -> WidgetResult<String> {
     if !history.is_enabled(sample.lap_number) {
-        return Ok(PLACEHOLDER.into());
+        return Ok(placeholder(decimals));
     }
     sample
         .lap_time_seconds
-        .map(format_lap_duration)
+        .map(|time| format_lap_duration(time, decimals))
         .ok_or_else(|| WidgetError::Render("active lap is missing its canonical lap time".into()))
 }
 
 pub fn lap_timer_value_text(
     mode: LapTimerMode,
+    decimals: usize,
     history: LapHistory<'_>,
     sample: LapSample,
 ) -> WidgetResult<String> {
     match mode {
-        LapTimerMode::Delta => Ok(format_lap_delta(sample.delta_seconds)),
+        LapTimerMode::Delta => Ok(format_lap_delta(sample.delta_seconds, decimals)),
         LapTimerMode::LapLog => Err(WidgetError::Render(
             "lap_log must use the dedicated table renderer".into(),
         )),
         LapTimerMode::BestLap => match best_completed_lap(history, sample.completed_lap_count)? {
-            Some(best) => Ok(format_lap_duration(best)),
-            None => active_lap_text(history, sample),
+            Some(best) => Ok(format_lap_duration(best, decimals)),
+            None => active_lap_text(history, sample, decimals),
         },
-        LapTimerMode::CurrentLap => active_lap_text(history, sample),
+        LapTimerMode::CurrentLap => active_lap_text(history, sample, decimals),
     }
 }
 
@@ -186,6 +194,7 @@ pub fn current_log_row(
     history: LapHistory<'_>,
     sample: LapSample,
     renumber: bool,
+    decimals: usize,
 ) -> WidgetResult<Option<LapLogTextRow>> {
     let Ok(lap) = usize::try_from(sample.lap_number) else {
         return Ok(None);
@@ -199,8 +208,8 @@ pub fn current_log_row(
     Ok(Some(LapLogTextRow {
         cells: [
             history.display_number(lap, renumber).to_string(),
-            format_lap_duration(time),
-            format_lap_delta(sample.delta_seconds),
+            format_lap_duration(time, decimals),
+            format_lap_delta(sample.delta_seconds, decimals),
         ],
         delta_seconds: sample.delta_seconds,
     }))
@@ -210,6 +219,7 @@ pub fn lap_log_text_state(
     history: LapHistory<'_>,
     sample: LapSample,
     renumber: bool,
+    decimals: usize,
 ) -> WidgetResult<LapLogTextState> {
     let count = sample.completed_lap_count;
     let durations = history.durations.get(..count).ok_or_else(|| {
@@ -228,8 +238,8 @@ pub fn lap_log_text_state(
             LapLogTextRow {
                 cells: [
                     history.display_number(index, renumber).to_string(),
-                    format_lap_duration(*duration),
-                    format_lap_delta(delta),
+                    format_lap_duration(*duration, decimals),
+                    format_lap_delta(delta, decimals),
                 ],
                 delta_seconds: delta,
             }
@@ -237,7 +247,7 @@ pub fn lap_log_text_state(
         .collect();
     Ok(LapLogTextState {
         completed_rows,
-        current_row: current_log_row(history, sample, renumber)?,
+        current_row: current_log_row(history, sample, renumber, decimals)?,
     })
 }
 
@@ -256,7 +266,7 @@ pub fn lap_timer_content(
     if config.mode == LapTimerMode::LapLog {
         Ok(LapTimerContent::Log {
             completed_lap_count: sample.completed_lap_count,
-            current_row: current_log_row(history, sample, config.renumber_laps)?
+            current_row: current_log_row(history, sample, config.renumber_laps, config.decimals)?
                 .map(|row| (row.cells, color(row.delta_seconds))),
         })
     } else if matches!(config.mode, LapTimerMode::CurrentLap | LapTimerMode::Delta)
@@ -266,7 +276,7 @@ pub fn lap_timer_content(
         Ok(LapTimerContent::Hidden)
     } else {
         Ok(LapTimerContent::Value {
-            text: lap_timer_value_text(config.mode, history, sample)?,
+            text: lap_timer_value_text(config.mode, config.decimals, history, sample)?,
             color: if config.mode == LapTimerMode::Delta {
                 color(sample.delta_seconds)
             } else {
@@ -281,14 +291,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn precision_controls_rounding_padding_and_placeholders() {
+        assert_eq!(format_lap_duration(59.6, 0), "01:00");
+        assert_eq!(format_lap_duration(3599.96, 1), "01:00:00.0");
+        assert_eq!(format_lap_duration(84.817393, 3), "01:24.817");
+        assert_eq!(format_lap_delta(Some(-0.125), 3), "-0.125");
+        assert_eq!(format_lap_delta(None, 0), "+0");
+        assert_eq!(placeholder(0), "--:--");
+        assert_eq!(placeholder(3), "--:--.---");
+    }
+
+    #[test]
     fn lap_text_preserves_rounding_signs_and_missing_reference() {
-        assert_eq!(format_lap_duration(3.456), "00:03.46");
-        assert_eq!(format_lap_duration(3599.999), "01:00:00.00");
-        assert_eq!(format_lap_duration(3661.2), "01:01:01.20");
-        assert_eq!(format_lap_delta(None), "+0.00");
-        assert_eq!(format_lap_delta(Some(0.0)), "+0.00");
-        assert_eq!(format_lap_delta(Some(0.125)), "+0.13");
-        assert_eq!(format_lap_delta(Some(-0.125)), "-0.13");
+        assert_eq!(format_lap_duration(3.456, 2), "00:03.46");
+        assert_eq!(format_lap_duration(3599.999, 2), "01:00:00.00");
+        assert_eq!(format_lap_duration(3661.2, 2), "01:01:01.20");
+        assert_eq!(format_lap_delta(None, 2), "+0.00");
+        assert_eq!(format_lap_delta(Some(0.0), 2), "+0.00");
+        assert_eq!(format_lap_delta(Some(0.125), 2), "+0.13");
+        assert_eq!(format_lap_delta(Some(-0.125), 2), "-0.13");
         assert_eq!(delta_color([1; 4], [2; 4], None), [2; 4]);
         assert_eq!(delta_color([1; 4], [2; 4], Some(0.0)), [2; 4]);
     }

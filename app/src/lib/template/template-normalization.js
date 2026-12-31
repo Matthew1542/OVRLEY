@@ -183,6 +183,9 @@ function normalizeValue(value = {}, globalDefaults) {
     throw new Error(`Invalid content_alignment: ${String(withDefaults.content_alignment)}`)
   }
   if (type === 'lap_timer') {
+    if (!Number.isInteger(withDefaults.decimals) || withDefaults.decimals < 0 || withDefaults.decimals > WIDGET_TYPE_DEFINITIONS[type].maxDecimals) {
+      throw new Error(`Invalid lap timer decimals: ${String(withDefaults.decimals)}`)
+    }
     const mode = requireDisplayMode(withDefaults.display_type, value.lap_timer_mode)
     if (value.label_font_size === undefined) withDefaults.label_font_size = mode.defaults.label_font_size
     if (typeof withDefaults.renumber_laps !== 'boolean') {

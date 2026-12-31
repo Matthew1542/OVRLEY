@@ -43,6 +43,7 @@ pub struct ValidatedLapTimer {
     pub label_font_size: f32,
     pub label_color: [u8; 4],
     pub mode: LapTimerMode,
+    pub decimals: usize,
 }
 
 pub fn validate_lap_timer(value: ValueConfig, index: usize) -> WidgetResult<ValidatedLapTimer> {
@@ -60,6 +61,15 @@ pub fn validate_lap_timer(value: ValueConfig, index: usize) -> WidgetResult<Vali
         )));
     }
 
+    let decimals = value
+        .decimals
+        .ok_or_else(|| WidgetError::Config(format!("{}: required", field("decimals"))))?;
+    if decimals > 3 {
+        return Err(WidgetError::Config(format!(
+            "{}: expected 0..=3, got {decimals}",
+            field("decimals")
+        )));
+    }
     let mode = match require_string(value.lap_timer_mode, &field("lap_timer_mode"))?.as_str() {
         "current_lap" => LapTimerMode::CurrentLap,
         "best_lap" => LapTimerMode::BestLap,
@@ -116,6 +126,7 @@ pub fn validate_lap_timer(value: ValueConfig, index: usize) -> WidgetResult<Vali
     )?;
 
     Ok(ValidatedLapTimer {
+        decimals,
         x: require_f32(Some(value.x), &field("x"))?,
         y: require_f32(Some(value.y), &field("y"))?,
         font_name,

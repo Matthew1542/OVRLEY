@@ -2392,6 +2392,7 @@
       "shortNameKey": "widgets.types.lap_timer.shortName",
       "supportedDisplayUnits": [],
       "formatter": "laptimer",
+      "maxDecimals": 3,
       "unitsMode": "hidden",
       "icon": {
         "source": "shared",
@@ -2405,7 +2406,8 @@
       "defaults": {
         "show_units": false,
         "display_unit": "none",
-        "display_type": "lap_timer"
+        "display_type": "lap_timer",
+        "decimals": 2
       },
       "displayTypes": ["lap_timer"]
     },
